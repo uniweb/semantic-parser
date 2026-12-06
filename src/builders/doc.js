@@ -198,7 +198,7 @@ function dividerNode() {
 }
 
 /**
- * A code block for DISPLAY — what lands in `content.snippets`.
+ * A code block, from a snippet as `content.snippets` holds it.
  *
  * `parseContent` groups one as `{ language, code }`; the element before
  * grouping carries `{ text, attrs }`. Accept either spelling, and a bare string
