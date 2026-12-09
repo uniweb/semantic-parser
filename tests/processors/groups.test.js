@@ -326,3 +326,42 @@ describe("a snippet's code is its text as written", () => {
         expect(parseContent(doc).snippets).toEqual([{ language: "html", code: "<a href=\"/x\">&</a>" }]);
     });
 });
+
+// A picture written above a section's title is in the section's group (`isBannerImage`, which
+// `splitBySlices` merges), and the title is read after it. From 2026-08-20 (the staircase headline)
+// until 2026-12-09 the headline was read only from a group's first element, so a section written
+// `![Hero](hero.jpg){role=banner}` then `# Welcome` had no title, its heading in `headings`.
+describe("a picture above the section's title", () => {
+    const heading = (level, text) => ({ type: "heading", level, text, children: [], attrs: { level } });
+    const paragraph = (text) => ({ type: "paragraph", text, children: [], attrs: undefined });
+    const picture = { type: "image", attrs: { src: "hero.jpg", role: "banner" } };
+
+    test("is the section's picture, and the title is read after it", () => {
+        const result = processGroups([picture, heading(1, "Welcome"), paragraph("Text")]);
+        expect(result.title).toBe("Welcome");
+        expect(result.headings).toEqual([]);
+        expect(result.images.map((i) => i.src)).toEqual(["hero.jpg"]);
+        expect(result.paragraphs).toEqual(["Text"]);
+    });
+
+    test("keeps the whole headline, and the items after it", () => {
+        const result = processGroups([
+            { type: "image", attrs: { src: "hero.jpg", role: "image" } },
+            heading(2, "Pre"),
+            heading(1, "Title"),
+            heading(2, "Sub"),
+            paragraph("Text"),
+            heading(3, "Item"),
+            paragraph("Body"),
+        ]);
+        expect([result.pretitle, result.title, result.subtitle]).toEqual(["Pre", "Title", "Sub"]);
+        expect(result.items.map((i) => i.title)).toEqual(["Item"]);
+    });
+
+    test("with no title after it, opens a section of text", () => {
+        const result = processGroups([picture, paragraph("Just text")]);
+        expect(result.title).toBe("");
+        expect(result.images).toHaveLength(1);
+        expect(result.paragraphs).toEqual(["Just text"]);
+    });
+});

@@ -389,10 +389,22 @@ function processGroupContent(elements, options = {}) {
 
     // The group's leading heading run is its headline stack: read the slots
     // with the same staircase rule that decided the group boundary, so the
-    // two walks cannot disagree.
-    let start = 0;
-    if (elements[0]?.type === "heading") {
-        const stack = readStack(elements, 0, options);
+    // two walks cannot disagree. A picture written above the section's title
+    // opens its group (`isBannerImage`, which `splitBySlices` merges), and the
+    // stack starts after it; the picture is the group's, read with its body.
+    // ⛔ From 2026-08-20 (the staircase headline) until 2026-12-09 the stack
+    // was read only from the group's first element, so a section written
+    // `![Hero](hero.jpg){role=banner}` then `# Welcome` had no title: the
+    // heading went to `headings`, which no section type draws.
+    const at =
+        elements[0]?.type === "heading"
+            ? 0
+            : isBannerImage(elements, 0) && elements[1]?.type === "heading"
+              ? 1
+              : -1;
+    let rest = elements;
+    if (at >= 0) {
+        const stack = readStack(elements, at, options);
         header.pretitle = flattenSlot(stack.pre.map((el) => flatText(el.text)));
         header.title = flattenSlot(stack.title.map((el) => flatText(el.text)));
         header.subtitle = flattenSlot(stack.sub.map((el) => flatText(el.text)));
@@ -401,11 +413,11 @@ function processGroupContent(elements, options = {}) {
             if (el.children && Array.isArray(el.children))
                 processInlineElements(el.children, body);
         }
-        start = Math.max(stack.length, 1);
+        rest = [...elements.slice(0, at), ...elements.slice(at + Math.max(stack.length, 1))];
     }
 
-    for (let i = start; i < elements.length; i++) {
-        const element = elements[i];
+    for (let i = 0; i < rest.length; i++) {
+        const element = rest[i];
 
         if (element.type === "heading") {
             // Only reachable for nested content (blockquote children, list
